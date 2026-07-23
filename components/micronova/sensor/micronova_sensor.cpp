@@ -22,7 +22,7 @@ void MicroNovaSensor::process_value_from_stove(int value_from_stove) {
       new_sensor_value = new_sensor_value / 2;
       break;
     case MicroNovaFunctions::STOVE_FUNCTION_WATER_PRESSURE:
-      new_sensor_value = new_sensor_value / 10;
+      new_sensor_value = (new_sensor_value / 10) * 2;
       break;
     default:
       break;

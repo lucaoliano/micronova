@@ -2,6 +2,7 @@
 
 #include "esphome/core/component.h"
 #include "esphome/components/uart/uart.h"
+#include "esphome/components/sntp/sntp_component.h"
 #include "esphome/core/log.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
@@ -39,7 +40,8 @@ enum class MicroNovaFunctions {
   STOVE_FUNCTION_WATER_TEMPERATURE = 9,
   STOVE_FUNCTION_WATER_PRESSURE = 10,
   STOVE_FUNCTION_POWER_LEVEL = 11,
-  STOVE_FUNCTION_CUSTOM = 12
+  STOVE_FUNCTION_CUSTOM = 12,
+  STOVE_FUNCTION_SET_TIME = 13,
 };
 
 class MicroNova;
@@ -63,11 +65,29 @@ class MicroNovaBaseListener {
   void set_memory_address(uint8_t a) { this->memory_address_ = a; }
   uint8_t get_memory_address() { return this->memory_address_; }
 
+  void set_repeat_times(uint8_t t) { this->repeat_times_ = t; }
+  uint8_t get_repeat_times() { return this->repeat_times_; }
+
+  void set_repeat_delay(uint16_t d) { this->repeat_delay_ = d; }
+  uint16_t get_repeat_delay() { return this->repeat_delay_; }
+
+  int tima(int tim)
+  {
+    if(tim > 49 && tim < 60) tim = tim + 30;
+    if(tim > 39 && tim < 50) tim = tim + 24;
+    if(tim > 29 && tim < 40) tim = tim + 18;
+    if(tim > 19 && tim < 30) tim = tim + 12;
+    if(tim > 9 && tim < 20) tim = tim + 6 ;
+    return tim;
+  }
+
  protected:
   MicroNova *micronova_{nullptr};
   MicroNovaFunctions function_ = MicroNovaFunctions::STOVE_FUNCTION_VOID;
   uint8_t memory_location_ = 0;
   uint8_t memory_address_ = 0;
+  uint8_t repeat_times_ = 0;
+  uint16_t repeat_delay_ = 0;
 };
 
 class MicroNovaSensorListener : public MicroNovaBaseListener {
@@ -127,6 +147,7 @@ class MicroNova : public PollingComponent, public uart::UARTDevice {
     uint8_t memory_location;
     uint8_t memory_address;
     uint8_t data;
+    uint16_t delay;
     bool reply_pending;
     MicroNovaSensorListener *initiating_listener;
   };
@@ -152,7 +173,10 @@ class MicroNova : public PollingComponent, public uart::UARTDevice {
   void set_serial_reply_delay(uint16_t d) { this->serial_reply_delay_ = d; }
   uint16_t get_serial_reply_delay() { return this->serial_reply_delay_; }
 
-  void queue_write_request(uint8_t location, uint8_t address, uint8_t data);
+  void queue_write_request(uint8_t location, uint8_t address, uint8_t data, uint16_t delay = 0);
+
+  void set_time(esphome::sntp::SNTPComponent* time) { this->time_ = time; }
+  esphome::sntp::SNTPComponent* get_time() { return this->time_; }
 
  protected:
 
@@ -167,6 +191,7 @@ class MicroNova : public PollingComponent, public uart::UARTDevice {
 
   std::vector<MicroNovaSensorListener *> micronova_listeners_{};
   MicroNovaSwitchListener *stove_switch_{nullptr};
+  sntp::SNTPComponent *time_{nullptr};
 };
 
 }  // namespace micronova

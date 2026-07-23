@@ -86,10 +86,14 @@ void MicroNova::request_address(uint8_t location, uint8_t address, MicroNovaSens
     write_data[1] = address;
     ESP_LOGV(TAG, "Request from stove [%02X,%02X]", write_data[0], write_data[1]);
 
-    this->enable_rx_pin_->digital_write(true);
+    if (this->enable_rx_pin_ != nullptr) {
+      this->enable_rx_pin_->digital_write(true);
+    }
     this->write_array(write_data, 2);
     this->flush();
-    this->enable_rx_pin_->digital_write(false);
+    if (this->enable_rx_pin_ != nullptr) {
+      this->enable_rx_pin_->digital_write(false);
+    }
 
     this->current_transmission_.request_transmission_time = millis();
     this->current_transmission_.memory_location = location;
@@ -106,6 +110,10 @@ int MicroNova::read_stove_reply() {
   uint8_t checksum = 0;
 
   // assert enable_rx_pin is false
+  while (this->available() > 2) {
+    uint8_t trash_rx;
+    this->read_byte(&trash_rx);
+  }
   this->read_array(reply_data, 2);
 
   this->reply_pending_mutex_.unlock();
@@ -123,7 +131,7 @@ int MicroNova::read_stove_reply() {
   return ((int) reply_data[1]);
 }
 
-void MicroNova::queue_write_request(uint8_t location, uint8_t address, uint8_t data)
+void MicroNova::queue_write_request(uint8_t location, uint8_t address, uint8_t data, uint16_t delay)
 {
   MicroNovaSerialTransmission t;
 
@@ -131,6 +139,7 @@ void MicroNova::queue_write_request(uint8_t location, uint8_t address, uint8_t d
   t.memory_location = location;
   t.memory_address = address;
   t.data = data;
+  t.delay = delay;
   t.reply_pending = false;
   t.initiating_listener = nullptr;
 
@@ -151,10 +160,18 @@ void MicroNova::write_address(MicroNovaSerialTransmission write_request) {
 
     ESP_LOGV(TAG, "Write 4 bytes [%02X,%02X,%02X,%02X]", write_data[0], write_data[1], write_data[2], write_data[3]);
 
-    this->enable_rx_pin_->digital_write(true);
+    if (this->enable_rx_pin_ != nullptr) {
+      this->enable_rx_pin_->digital_write(true);
+    }
     this->write_array(write_data, 4);
     this->flush();
-    this->enable_rx_pin_->digital_write(false);
+    if (this->enable_rx_pin_ != nullptr) {
+      this->enable_rx_pin_->digital_write(false);
+    }
+
+    if(write_request.delay > 0) {
+      delay_microseconds_safe(write_request.delay * 1000);
+    }
 
     this->current_transmission_.request_transmission_time = millis();
     this->current_transmission_.memory_location = write_request.memory_location;

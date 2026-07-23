@@ -1,16 +1,16 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
-from esphome.components import uart
+from esphome.components import uart, time
 from esphome.const import (
     CONF_ID,
 )
 
-from esphome.core import TimePeriod
+from esphome.core import TimePeriod, ID
 
 CODEOWNERS = ["@jorre05"]
 
-DEPENDENCIES = ["uart"]
+DEPENDENCIES = ["uart", "time"]
 
 CONF_MICRONOVA_ID = "micronova_id"
 CONF_ENABLE_RX_PIN = "enable_rx_pin"
@@ -34,6 +34,7 @@ MICRONOVA_FUNCTIONS_ENUM = {
     "STOVE_FUNCTION_WATER_PRESSURE": MicroNovaFunctions.STOVE_FUNCTION_WATER_PRESSURE,
     "STOVE_FUNCTION_POWER_LEVEL": MicroNovaFunctions.STOVE_FUNCTION_POWER_LEVEL,
     "STOVE_FUNCTION_CUSTOM": MicroNovaFunctions.STOVE_FUNCTION_CUSTOM,
+    "STOVE_FUNCTION_SET_TIME": MicroNovaFunctions.STOVE_FUNCTION_SET_TIME,
 }
 
 MicroNova = micronova_ns.class_("MicroNova", cg.PollingComponent, uart.UARTDevice)
@@ -42,7 +43,7 @@ CONFIG_SCHEMA = (
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(MicroNova),
-            cv.Required(CONF_ENABLE_RX_PIN): pins.gpio_output_pin_schema,
+            cv.Optional(CONF_ENABLE_RX_PIN): pins.gpio_output_pin_schema,
             cv.Optional(CONF_SERIAL_REPLY_DELAY, default="60ms"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=TimePeriod(milliseconds=60),max=TimePeriod(milliseconds=65535)),
@@ -72,6 +73,12 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     await uart.register_uart_device(var, config)
-    enable_rx_pin = await cg.gpio_pin_expression(config[CONF_ENABLE_RX_PIN])
-    cg.add(var.set_enable_rx_pin(enable_rx_pin))
+    
+    # Get and inject the time component
+    time_component = await cg.get_variable(ID('time_id'))
+    cg.add(var.set_time(time_component))
+
+    if CONF_ENABLE_RX_PIN in config:
+        enable_rx_pin = await cg.gpio_pin_expression(config[CONF_ENABLE_RX_PIN])
+        cg.add(var.set_enable_rx_pin(enable_rx_pin))
     cg.add(var.set_serial_reply_delay(config[CONF_SERIAL_REPLY_DELAY].total_milliseconds))
